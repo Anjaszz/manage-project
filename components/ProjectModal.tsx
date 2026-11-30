@@ -39,10 +39,15 @@ export function ProjectModal({ initial, onClose, onSave }: ProjectModalProps) {
   const [framework, setFramework] = useState<FrameworkType | null>(
     initial?.framework ?? null
   );
+  const [angularVersion, setAngularVersion] = useState(
+    initial?.angular_version ?? ""
+  );
+  const [ionicVersion, setIonicVersion] = useState(
+    initial?.ionic_version ?? ""
+  );
   const [lastPrNumber, setLastPrNumber] = useState(
     initial?.last_pr_number ? String(initial.last_pr_number) : ""
   );
-  const [description, setDescription] = useState(initial?.description ?? "");
   const [accentColor, setAccentColor] = useState(
     initial?.accent_color ?? PROJECT_COLORS[0]
   );
@@ -68,11 +73,13 @@ export function ProjectModal({ initial, onClose, onSave }: ProjectModalProps) {
           live_url: liveUrl || null,
           platform_type: platformType,
           framework: framework,
+          angular_version: framework ? angularVersion || null : null,
+          ionic_version:
+            framework === "angular_ionic" ? ionicVersion || null : null,
           last_pr_number:
             lastPrNumber.trim() && Number(lastPrNumber) > 0
               ? Math.floor(Number(lastPrNumber))
               : null,
-          description: description || null,
           accent_color: accentColor,
         },
         initial?.id
@@ -241,7 +248,16 @@ export function ProjectModal({ initial, onClose, onSave }: ProjectModalProps) {
                     <button
                       key={opt.value}
                       type="button"
-                      onClick={() => setFramework(active ? null : opt.value)}
+                      onClick={() => {
+                        const next = active ? null : opt.value;
+                        setFramework(next);
+                        if (next !== "angular_ionic") {
+                          setIonicVersion("");
+                        }
+                        if (!next) {
+                          setAngularVersion("");
+                        }
+                      }}
                       className={`rounded-2xl px-3.5 py-2 text-xs font-semibold transition cursor-pointer ${
                         active
                           ? "bg-rose-500 text-white shadow-sm"
@@ -256,6 +272,38 @@ export function ProjectModal({ initial, onClose, onSave }: ProjectModalProps) {
             </div>
           </div>
 
+          {framework && (
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label className="mb-1.5 block text-xs font-semibold text-[var(--text-secondary)]">
+                  Versi Angular (Opsional)
+                </label>
+                <input
+                  type="text"
+                  value={angularVersion}
+                  onChange={(e) => setAngularVersion(e.target.value)}
+                  placeholder="cth: 18 atau 19.2"
+                  className="glass-input w-full rounded-2xl px-3.5 py-2.5 text-sm font-mono"
+                />
+              </div>
+
+              {framework === "angular_ionic" && (
+                <div>
+                  <label className="mb-1.5 block text-xs font-semibold text-[var(--text-secondary)]">
+                    Versi Ionic (Opsional)
+                  </label>
+                  <input
+                    type="text"
+                    value={ionicVersion}
+                    onChange={(e) => setIonicVersion(e.target.value)}
+                    placeholder="cth: 8 atau 7.8"
+                    className="glass-input w-full rounded-2xl px-3.5 py-2.5 text-sm font-mono"
+                  />
+                </div>
+              )}
+            </div>
+          )}
+
           <div>
             <label className="mb-1.5 flex items-center gap-1.5 text-xs font-semibold text-[var(--text-secondary)]">
               <GitPullRequest className="h-3.5 w-3.5 text-purple-400" />
@@ -268,19 +316,6 @@ export function ProjectModal({ initial, onClose, onSave }: ProjectModalProps) {
               onChange={(e) => setLastPrNumber(e.target.value)}
               placeholder="cth: 12 (otomatis jadi /pull/13 saat copy pesan PR, default /pull/1)"
               className="glass-input w-full rounded-2xl px-3.5 py-2.5 text-sm font-mono"
-            />
-          </div>
-
-          <div>
-            <label className="mb-1.5 block text-xs font-semibold text-[var(--text-secondary)]">
-              Deskripsi Singkat (Opsional)
-            </label>
-            <textarea
-              value={description}
-              onChange={(e) => setDescription(e.target.value)}
-              rows={2}
-              placeholder="Stack teknologi atau catatan singkat project..."
-              className="glass-input w-full rounded-2xl px-3.5 py-2.5 text-sm resize-none"
             />
           </div>
 

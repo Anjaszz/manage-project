@@ -157,12 +157,6 @@ export function MasterRepoView({
                     </div>
                   </div>
 
-                  {project.description && (
-                    <p className="text-xs leading-relaxed text-[var(--text-secondary)] line-clamp-2">
-                      {project.description}
-                    </p>
-                  )}
-
                   {/* Platform, Framework & Last PR Badges */}
                   {(project.platform_type ||
                     project.framework ||
@@ -174,10 +168,18 @@ export function MasterRepoView({
                           {getPlatformLabel(project.platform_type)}
                         </span>
                       )}
-                      {getFrameworkLabel(project.framework) && (
+                      {getFrameworkLabel(
+                        project.framework,
+                        project.angular_version,
+                        project.ionic_version
+                      ) && (
                         <span className="inline-flex items-center gap-1 rounded-full bg-rose-400/15 border border-rose-400/35 px-2.5 py-0.5 text-[11px] font-semibold text-rose-300">
                           <Cpu className="h-3 w-3" />
-                          {getFrameworkLabel(project.framework)}
+                          {getFrameworkLabel(
+                            project.framework,
+                            project.angular_version,
+                            project.ionic_version
+                          )}
                         </span>
                       )}
                       {project.last_pr_number ? (

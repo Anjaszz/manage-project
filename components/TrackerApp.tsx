@@ -24,12 +24,16 @@ import {
   Search,
   GraphHub,
   Sun,
+  User,
 } from "lucide-react";
 import {
+  createBackendDev,
   createProject,
   createTask,
+  deleteBackendDev,
   deleteProject,
   deleteTask,
+  fetchBackendDevs,
   fetchProjects,
   fetchTasks,
   updateProject,
@@ -42,6 +46,7 @@ import {
   getFrameworkLabel,
   getPlatformLabel,
   getTaskQuickActions,
+  type BackendDev,
   type Project,
   type ProjectInput,
   type QuickStageAction,
@@ -62,6 +67,7 @@ type ViewMode = "grid" | "list";
 export function TrackerApp() {
   const [mounted, setMounted] = useState(false);
   const [projects, setProjects] = useState<Project[]>([]);
+  const [backendDevs, setBackendDevs] = useState<BackendDev[]>([]);
   const [tasks, setTasks] = useState<Task[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -109,13 +115,15 @@ export function TrackerApp() {
 
     (async () => {
       try {
-        const [projData, taskData] = await Promise.all([
+        const [projData, taskData, beData] = await Promise.all([
           fetchProjects(),
           fetchTasks(),
+          fetchBackendDevs().catch(() => [] as BackendDev[]),
         ]);
         if (!active) return;
         setProjects(projData);
         setTasks(taskData);
+        setBackendDevs(beData);
       } catch (err) {
         if (!active) return;
         setError(
@@ -180,7 +188,8 @@ export function TrackerApp() {
           task.branch_name.toLowerCase().includes(q) ||
           (task.description ?? "").toLowerCase().includes(q) ||
           (task.project?.project_name ?? "").toLowerCase().includes(q) ||
-          (task.project?.repo_name ?? "").toLowerCase().includes(q);
+          (task.project?.repo_name ?? "").toLowerCase().includes(q) ||
+          (task.be_dev?.name ?? "").toLowerCase().includes(q);
         if (!match) return false;
       }
       return true;
@@ -234,6 +243,26 @@ export function TrackerApp() {
     await deleteTask(id);
     setTasks((prev) => prev.filter((t) => t.id !== id));
     showToast("Task dihapus");
+  }
+
+  async function handleAddBackendDev(name: string): Promise<BackendDev> {
+    const created = await createBackendDev(name);
+    setBackendDevs((prev) =>
+      [...prev, created].sort((a, b) => a.name.localeCompare(b.name))
+    );
+    showToast(`PIC BE "${created.name}" ditambahkan`);
+    return created;
+  }
+
+  async function handleDeleteBackendDev(id: string): Promise<void> {
+    await deleteBackendDev(id);
+    setBackendDevs((prev) => prev.filter((d) => d.id !== id));
+    setTasks((prev) =>
+      prev.map((t) =>
+        t.be_dev_id === id ? { ...t, be_dev_id: null, be_dev: null } : t
+      )
+    );
+    showToast("Data BE dihapus");
   }
 
   async function handleQuickStageAction(
@@ -740,9 +769,17 @@ export function TrackerApp() {
                                   {getPlatformLabel(task.project?.platform_type)}
                                 </span>
                               )}
-                              {getFrameworkLabel(task.project?.framework) && (
+                              {getFrameworkLabel(
+                                task.project?.framework,
+                                task.project?.angular_version,
+                                task.project?.ionic_version
+                              ) && (
                                 <span className="rounded-full bg-rose-400/15 border border-rose-400/35 px-2 py-0.5 text-[10px] font-semibold text-rose-300">
-                                  {getFrameworkLabel(task.project?.framework)}
+                                  {getFrameworkLabel(
+                                    task.project?.framework,
+                                    task.project?.angular_version,
+                                    task.project?.ionic_version
+                                  )}
                                 </span>
                               )}
                             </div>
@@ -767,6 +804,13 @@ export function TrackerApp() {
                               <GitBranch className="h-3 w-3" />
                               {task.branch_name}
                             </span>
+
+                            {task.be_dev && (
+                              <span className="glass-pill inline-flex items-center gap-1 rounded-xl px-2.5 py-1 font-semibold text-amber-300">
+                                <User className="h-3 w-3" />
+                                BE: {task.be_dev.name}
+                              </span>
+                            )}
 
                             {task.figma_url && (
                               <a
@@ -1004,6 +1048,7 @@ export function TrackerApp() {
       {taskModalOpen && (
         <TaskModal
           projects={projects}
+          backendDevs={backendDevs}
           initial={editingTask}
           onClose={() => {
             setTaskModalOpen(false);
@@ -1014,6 +1059,8 @@ export function TrackerApp() {
             setEditingProject(null);
             setProjectModalOpen(true);
           }}
+          onAddBackendDev={handleAddBackendDev}
+          onDeleteBackendDev={handleDeleteBackendDev}
         />
       )}
 

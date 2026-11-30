@@ -20,6 +20,8 @@ create table if not exists public.projects (
   live_url text,
   platform_type text check (platform_type in ('web', 'app', 'both')),
   framework text check (framework in ('angular', 'angular_ionic')),
+  angular_version text,
+  ionic_version text,
   last_pr_number integer,
   description text,
   accent_color text default '#38bdf8',
@@ -28,11 +30,21 @@ create table if not exists public.projects (
 );
 
 -- ============================================================================
+-- TABLE: backend_devs (Daftar PIC Backend Developer)
+-- ============================================================================
+create table if not exists public.backend_devs (
+  id uuid primary key default gen_random_uuid(),
+  name text not null unique,
+  created_at timestamptz not null default now()
+);
+
+-- ============================================================================
 -- TABLE: tasks (Catatan Progres Kerja Frontend)
 -- ============================================================================
 create table if not exists public.tasks (
   id uuid primary key default gen_random_uuid(),
   project_id uuid not null references public.projects(id) on delete cascade,
+  be_dev_id uuid references public.backend_devs(id) on delete set null,
   title text not null,
   description text,
   figma_url text,
@@ -111,6 +123,7 @@ create trigger trg_task_stages_updated_at
 -- ============================================================================
 grant usage on schema public to anon, authenticated;
 grant all on table public.projects to anon, authenticated;
+grant all on table public.backend_devs to anon, authenticated;
 grant all on table public.tasks to anon, authenticated;
 grant all on table public.task_stages to anon, authenticated;
 
@@ -120,12 +133,18 @@ grant all on table public.task_stages to anon, authenticated;
 -- Jika nanti ingin menambahkan Supabase Auth, ubah policy menjadi auth.uid().
 -- ============================================================================
 alter table public.projects enable row level security;
+alter table public.backend_devs enable row level security;
 alter table public.tasks enable row level security;
 alter table public.task_stages enable row level security;
 
 drop policy if exists "Allow all access on projects" on public.projects;
 create policy "Allow all access on projects"
   on public.projects for all
+  using (true) with check (true);
+
+drop policy if exists "Allow all access on backend_devs" on public.backend_devs;
+create policy "Allow all access on backend_devs"
+  on public.backend_devs for all
   using (true) with check (true);
 
 drop policy if exists "Allow all access on tasks" on public.tasks;

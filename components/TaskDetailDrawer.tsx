@@ -16,6 +16,7 @@ import {
   Pencil,
   Rocket,
   Trash2,
+  User,
   X,
 } from "lucide-react";
 import {
@@ -73,6 +74,7 @@ export function TaskDetailDrawer({
   function toTaskInput(override?: Partial<TaskInput>): TaskInput {
     return {
       project_id: task.project_id,
+      be_dev_id: task.be_dev_id ?? null,
       title: task.title,
       description: task.description,
       figma_url: task.figma_url,
@@ -218,9 +220,17 @@ export function TaskDetailDrawer({
                   {getPlatformLabel(task.project?.platform_type)}
                 </span>
               )}
-              {getFrameworkLabel(task.project?.framework) && (
+              {getFrameworkLabel(
+                task.project?.framework,
+                task.project?.angular_version,
+                task.project?.ionic_version
+              ) && (
                 <span className="hidden sm:inline-flex rounded-full bg-rose-400/15 border border-rose-400/35 px-2.5 py-1 text-[11px] font-semibold text-rose-300">
-                  {getFrameworkLabel(task.project?.framework)}
+                  {getFrameworkLabel(
+                    task.project?.framework,
+                    task.project?.angular_version,
+                    task.project?.ionic_version
+                  )}
                 </span>
               )}
               <StagePill stage={task.current_stage} />
@@ -293,6 +303,13 @@ export function TaskDetailDrawer({
                     </span>
                   )}
                 </span>
+
+                {task.be_dev && (
+                  <span className="glass-pill inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold text-amber-300">
+                    <User className="h-3.5 w-3.5" />
+                    BE: {task.be_dev.name}
+                  </span>
+                )}
               </div>
             </div>
 

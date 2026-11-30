@@ -16,10 +16,12 @@ import {
   Rocket,
   Trash2,
   Upload,
+  User,
   X,
 } from "lucide-react";
 import { uploadScreenshotFile } from "@/lib/supabase";
 import { LiquidDatePicker } from "./LiquidDatePicker";
+import { BackendDevSelect } from "./BackendDevSelect";
 import {
   WORKFLOW_STAGES,
   createDefaultStages,
@@ -27,6 +29,7 @@ import {
   getFrameworkLabel,
   getPlatformLabel,
   getStageDurationDays,
+  type BackendDev,
   type Project,
   type StageInput,
   type StageStatus,
@@ -37,10 +40,13 @@ import {
 
 interface TaskModalProps {
   projects: Project[];
+  backendDevs: BackendDev[];
   initial?: Task | null;
   onClose: () => void;
   onSave: (input: TaskInput, editId?: string) => Promise<void>;
   onOpenNewProject: () => void;
+  onAddBackendDev: (name: string) => Promise<BackendDev>;
+  onDeleteBackendDev: (id: string) => Promise<void>;
 }
 
 const STATUS_OPTIONS: { value: StageStatus; label: string }[] = [
@@ -52,15 +58,21 @@ const STATUS_OPTIONS: { value: StageStatus; label: string }[] = [
 
 export function TaskModal({
   projects,
+  backendDevs,
   initial,
   onClose,
   onSave,
   onOpenNewProject,
+  onAddBackendDev,
+  onDeleteBackendDev,
 }: TaskModalProps) {
   const today = new Date().toISOString().slice(0, 10);
 
   const [projectId, setProjectId] = useState(
     initial?.project_id ?? projects[0]?.id ?? ""
+  );
+  const [beDevId, setBeDevId] = useState<string | null>(
+    initial?.be_dev_id ?? null
   );
   const [title, setTitle] = useState(initial?.title ?? "");
   const [description, setDescription] = useState(initial?.description ?? "");
@@ -193,6 +205,7 @@ export function TaskModal({
       await onSave(
         {
           project_id: projectId,
+          be_dev_id: beDevId,
           title,
           description: description || null,
           figma_url: figmaUrl || null,
@@ -305,9 +318,17 @@ export function TaskModal({
                     {getPlatformLabel(selectedProject.platform_type)}
                   </span>
                 )}
-                {getFrameworkLabel(selectedProject.framework) && (
+                {getFrameworkLabel(
+                  selectedProject.framework,
+                  selectedProject.angular_version,
+                  selectedProject.ionic_version
+                ) && (
                   <span className="rounded-full bg-rose-400/15 border border-rose-400/35 px-2 py-0.5 text-[10px] font-semibold text-rose-300">
-                    {getFrameworkLabel(selectedProject.framework)}
+                    {getFrameworkLabel(
+                      selectedProject.framework,
+                      selectedProject.angular_version,
+                      selectedProject.ionic_version
+                    )}
                   </span>
                 )}
                 <a
@@ -430,7 +451,7 @@ export function TaskModal({
                 />
               </div>
 
-              <div className="sm:col-span-2">
+              <div>
                 <label className="mb-1.5 flex items-center gap-1.5 text-xs font-semibold text-[var(--text-secondary)]">
                   <GitPullRequest className="h-3.5 w-3.5 text-purple-400" />
                   Link Pull Request (Opsional)
@@ -441,6 +462,20 @@ export function TaskModal({
                   onChange={(e) => setPrUrl(e.target.value)}
                   placeholder="https://github.com/org/repo/pull/123"
                   className="glass-input w-full rounded-2xl px-3.5 py-2.5 text-sm"
+                />
+              </div>
+
+              <div>
+                <label className="mb-1.5 flex items-center gap-1.5 text-xs font-semibold text-[var(--text-secondary)]">
+                  <User className="h-3.5 w-3.5 text-amber-400" />
+                  PIC Backend (Opsional)
+                </label>
+                <BackendDevSelect
+                  backendDevs={backendDevs}
+                  value={beDevId}
+                  onChange={setBeDevId}
+                  onAdd={onAddBackendDev}
+                  onDelete={onDeleteBackendDev}
                 />
               </div>
             </div>

@@ -5,7 +5,7 @@ import {
   Circle,
   Clock,
   SkipForward,
-  Sparkles,
+  CircleCheckBig,
 } from "lucide-react";
 import {
   WORKFLOW_STAGES,
@@ -18,7 +18,7 @@ export function StagePill({ stage }: { stage: TaskCurrentStage }) {
   if (stage === "done") {
     return (
       <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/35 bg-emerald-400/15 px-2.5 py-1 text-xs font-semibold text-emerald-400">
-        <Sparkles className="h-3.5 w-3.5" />
+        <CircleCheckBig className="h-3.5 w-3.5" />
         Selesai
       </span>
     );

@@ -2,6 +2,7 @@ import { getSupabaseClient } from "./supabase";
 import {
   WORKFLOW_STAGES,
   deriveCurrentStage,
+  type BackendDev,
   type Project,
   type ProjectInput,
   type Task,
@@ -45,6 +46,11 @@ export async function createProject(input: ProjectInput): Promise<Project> {
     live_url: input.live_url?.trim() || null,
     platform_type: input.platform_type || null,
     framework: input.framework || null,
+    angular_version: input.framework ? input.angular_version?.trim() || null : null,
+    ionic_version:
+      input.framework === "angular_ionic"
+        ? input.ionic_version?.trim() || null
+        : null,
     last_pr_number:
       typeof input.last_pr_number === "number" && input.last_pr_number > 0
         ? Math.floor(input.last_pr_number)
@@ -76,6 +82,11 @@ export async function updateProject(
     live_url: input.live_url?.trim() || null,
     platform_type: input.platform_type || null,
     framework: input.framework || null,
+    angular_version: input.framework ? input.angular_version?.trim() || null : null,
+    ionic_version:
+      input.framework === "angular_ionic"
+        ? input.ionic_version?.trim() || null
+        : null,
     last_pr_number:
       typeof input.last_pr_number === "number" && input.last_pr_number > 0
         ? Math.floor(input.last_pr_number)
@@ -102,6 +113,42 @@ export async function deleteProject(id: string): Promise<void> {
 }
 
 // ============================================================================
+// BACKEND DEVS (PIC BE) CRUD
+// ============================================================================
+
+export async function fetchBackendDevs(): Promise<BackendDev[]> {
+  const supabase = requireSupabase();
+  const { data, error } = await supabase
+    .from("backend_devs")
+    .select("*")
+    .order("name", { ascending: true });
+
+  if (error) throw new Error(error.message);
+  return (data ?? []) as BackendDev[];
+}
+
+export async function createBackendDev(name: string): Promise<BackendDev> {
+  const supabase = requireSupabase();
+  const trimmed = name.trim();
+  if (!trimmed) throw new Error("Nama Backend Developer tidak boleh kosong.");
+
+  const { data, error } = await supabase
+    .from("backend_devs")
+    .insert({ name: trimmed })
+    .select("*")
+    .single();
+
+  if (error) throw new Error(error.message);
+  return data as BackendDev;
+}
+
+export async function deleteBackendDev(id: string): Promise<void> {
+  const supabase = requireSupabase();
+  const { error } = await supabase.from("backend_devs").delete().eq("id", id);
+  if (error) throw new Error(error.message);
+}
+
+// ============================================================================
 // TASKS & STAGES CRUD
 // ============================================================================
 
@@ -110,7 +157,7 @@ export async function fetchTasks(): Promise<Task[]> {
 
   const { data, error } = await supabase
     .from("tasks")
-    .select("*, project:projects(*), stages:task_stages(*)")
+    .select("*, project:projects(*), be_dev:backend_devs(*), stages:task_stages(*)")
     .order("created_at", { ascending: false });
 
   if (error) throw new Error(error.message);
@@ -130,6 +177,7 @@ export async function createTask(input: TaskInput): Promise<Task> {
 
   const taskPayload = {
     project_id: input.project_id,
+    be_dev_id: input.be_dev_id || null,
     title: input.title.trim(),
     description: input.description?.trim() || null,
     figma_url: input.figma_url?.trim() || null,
@@ -177,15 +225,17 @@ export async function createTask(input: TaskInput): Promise<Task> {
 
   if (stageError) throw new Error(stageError.message);
 
-  const { data: project } = await supabase
-    .from("projects")
-    .select("*")
-    .eq("id", createdTask.project_id)
-    .single();
+  const [{ data: project }, beDevResult] = await Promise.all([
+    supabase.from("projects").select("*").eq("id", createdTask.project_id).single(),
+    createdTask.be_dev_id
+      ? supabase.from("backend_devs").select("*").eq("id", createdTask.be_dev_id).single()
+      : Promise.resolve({ data: null }),
+  ]);
 
   return {
     ...(createdTask as Task),
     project: (project as Project) ?? undefined,
+    be_dev: (beDevResult.data as BackendDev) ?? null,
     stages: ((createdStages ?? []) as TaskStage[]).sort(
       (a, b) => a.sort_order - b.sort_order
     ),
@@ -200,6 +250,7 @@ export async function updateTask(id: string, input: TaskInput): Promise<Task> {
 
   const taskPayload = {
     project_id: input.project_id,
+    be_dev_id: input.be_dev_id || null,
     title: input.title.trim(),
     description: input.description?.trim() || null,
     figma_url: input.figma_url?.trim() || null,
@@ -248,15 +299,17 @@ export async function updateTask(id: string, input: TaskInput): Promise<Task> {
 
   if (stageError) throw new Error(stageError.message);
 
-  const { data: project } = await supabase
-    .from("projects")
-    .select("*")
-    .eq("id", updated.project_id)
-    .single();
+  const [{ data: project }, beDevResult] = await Promise.all([
+    supabase.from("projects").select("*").eq("id", updated.project_id).single(),
+    updated.be_dev_id
+      ? supabase.from("backend_devs").select("*").eq("id", updated.be_dev_id).single()
+      : Promise.resolve({ data: null }),
+  ]);
 
   return {
     ...(updated as Task),
     project: (project as Project) ?? undefined,
+    be_dev: (beDevResult.data as BackendDev) ?? null,
     stages: ((upsertedStages ?? []) as TaskStage[]).sort(
       (a, b) => a.sort_order - b.sort_order
     ),

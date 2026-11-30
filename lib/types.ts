@@ -102,8 +102,26 @@ export function getPlatformLabel(platform?: PlatformType | null): string | null 
   return PLATFORM_OPTIONS.find((p) => p.value === platform)?.label ?? null;
 }
 
-export function getFrameworkLabel(framework?: FrameworkType | null): string | null {
+export function getFrameworkLabel(
+  framework?: FrameworkType | null,
+  angularVersion?: string | null,
+  ionicVersion?: string | null
+): string | null {
   if (!framework) return null;
+  const ngVer = angularVersion?.trim();
+  const ioVer = ionicVersion?.trim();
+
+  if (framework === "angular") {
+    return ngVer ? `Angular ${ngVer}` : "Angular";
+  }
+
+  if (framework === "angular_ionic") {
+    if (ngVer && ioVer) return `Angular ${ngVer} · Ionic ${ioVer}`;
+    if (ngVer) return `Angular ${ngVer} · Ionic`;
+    if (ioVer) return `Angular · Ionic ${ioVer}`;
+    return "Angular Ionic";
+  }
+
   return FRAMEWORK_OPTIONS.find((f) => f.value === framework)?.label ?? null;
 }
 
@@ -116,6 +134,8 @@ export interface Project {
   live_url: string | null;
   platform_type?: PlatformType | null;
   framework?: FrameworkType | null;
+  angular_version?: string | null;
+  ionic_version?: string | null;
   last_pr_number?: number | null;
   description: string | null;
   accent_color: string;
@@ -141,9 +161,16 @@ export interface TaskStage {
   sort_order: number;
 }
 
+export interface BackendDev {
+  id: string;
+  name: string;
+  created_at: string;
+}
+
 export interface Task {
   id: string;
   project_id: string;
+  be_dev_id?: string | null;
   title: string;
   description: string | null;
   figma_url: string | null;
@@ -161,6 +188,7 @@ export interface Task {
   updated_at: string;
   stages: TaskStage[];
   project?: Project;
+  be_dev?: BackendDev | null;
 }
 
 export interface ProjectInput {
@@ -171,6 +199,8 @@ export interface ProjectInput {
   live_url?: string | null;
   platform_type?: PlatformType | null;
   framework?: FrameworkType | null;
+  angular_version?: string | null;
+  ionic_version?: string | null;
   last_pr_number?: number | null;
   description?: string | null;
   accent_color?: string;
@@ -186,6 +216,7 @@ export interface StageInput {
 
 export interface TaskInput {
   project_id: string;
+  be_dev_id?: string | null;
   title: string;
   description?: string | null;
   figma_url?: string | null;
@@ -332,6 +363,7 @@ function buildTaskInputFromTask(
 
   return {
     project_id: task.project_id,
+    be_dev_id: task.be_dev_id ?? null,
     title: task.title,
     description: task.description,
     figma_url: task.figma_url,
