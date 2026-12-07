@@ -45,6 +45,8 @@ create table if not exists public.tasks (
   id uuid primary key default gen_random_uuid(),
   project_id uuid not null references public.projects(id) on delete cascade,
   be_dev_id uuid references public.backend_devs(id) on delete set null,
+  task_type text not null default 'feature'
+    check (task_type in ('feature', 'bugfix', 'ui_fix')),
   title text not null,
   description text,
   figma_url text,

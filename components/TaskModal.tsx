@@ -23,6 +23,7 @@ import { uploadScreenshotFile } from "@/lib/supabase";
 import { LiquidDatePicker } from "./LiquidDatePicker";
 import { BackendDevSelect } from "./BackendDevSelect";
 import {
+  TASK_TYPE_OPTIONS,
   WORKFLOW_STAGES,
   createDefaultStages,
   deriveCurrentStage,
@@ -36,6 +37,7 @@ import {
   type Task,
   type TaskInput,
   type TaskScreenshot,
+  type TaskType,
 } from "@/lib/types";
 
 interface TaskModalProps {
@@ -73,6 +75,9 @@ export function TaskModal({
   );
   const [beDevId, setBeDevId] = useState<string | null>(
     initial?.be_dev_id ?? null
+  );
+  const [taskType, setTaskType] = useState<TaskType>(
+    initial?.task_type ?? "feature"
   );
   const [title, setTitle] = useState(initial?.title ?? "");
   const [description, setDescription] = useState(initial?.description ?? "");
@@ -206,6 +211,7 @@ export function TaskModal({
         {
           project_id: projectId,
           be_dev_id: beDevId,
+          task_type: taskType,
           title,
           description: description || null,
           figma_url: figmaUrl || null,
@@ -372,13 +378,80 @@ export function TaskModal({
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div className="sm:col-span-2">
                 <label className="mb-1.5 block text-xs font-semibold text-[var(--text-secondary)]">
-                  Nama Task / Fitur *
+                  Jenis Task
+                </label>
+                <div className="flex flex-wrap gap-2">
+                  {TASK_TYPE_OPTIONS.map((opt) => {
+                    const active = taskType === opt.value;
+                    return (
+                      <button
+                        key={opt.value}
+                        type="button"
+                        onClick={() => {
+                          setTaskType(opt.value);
+                          if (!initial) {
+                            if (
+                              branchName === "feat/" ||
+                              branchName === "fix/" ||
+                              branchName.trim() === ""
+                            ) {
+                              setBranchName(opt.branchPrefix);
+                            }
+                            setStages((prev) =>
+                              prev.map((st) => {
+                                if (
+                                  opt.value === "ui_fix" &&
+                                  (st.stage_key === "waiting_be" ||
+                                    st.stage_key === "integration") &&
+                                  st.status === "pending"
+                                ) {
+                                  return { ...st, status: "skipped" };
+                                }
+                                if (
+                                  opt.value !== "ui_fix" &&
+                                  (st.stage_key === "waiting_be" ||
+                                    st.stage_key === "integration") &&
+                                  st.status === "skipped" &&
+                                  !st.start_date
+                                ) {
+                                  return { ...st, status: "pending" };
+                                }
+                                return st;
+                              })
+                            );
+                          }
+                        }}
+                        className={`rounded-2xl px-3.5 py-2 text-xs font-semibold transition cursor-pointer ${
+                          active
+                            ? opt.value === "bugfix"
+                              ? "bg-rose-500 text-white shadow-sm"
+                              : opt.value === "ui_fix"
+                              ? "bg-amber-500 text-white shadow-sm"
+                              : "bg-sky-500 text-white shadow-sm"
+                            : "glass-pill text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                        }`}
+                      >
+                        {opt.label}
+                      </button>
+                    );
+                  })}
+                </div>
+                {taskType === "ui_fix" && !initial && (
+                  <p className="mt-1.5 text-[11px] text-amber-300">
+                    Tahap Tunggu BE & Integrasi API otomatis di-skip (bisa diaktifkan lagi di bawah jika perlu).
+                  </p>
+                )}
+              </div>
+
+              <div className="sm:col-span-2">
+                <label className="mb-1.5 block text-xs font-semibold text-[var(--text-secondary)]">
+                  Nama Task / Fitur / Bug *
                 </label>
                 <input
                   type="text"
                   value={title}
                   onChange={(e) => setTitle(e.target.value)}
-                  placeholder="cth: Redesign Halaman Checkout & Promo Voucher"
+                  placeholder="cth: Fix layout tombol checkout mobile / Redesign halaman promo"
                   className="glass-input w-full rounded-2xl px-3.5 py-2.5 text-sm"
                   required
                 />

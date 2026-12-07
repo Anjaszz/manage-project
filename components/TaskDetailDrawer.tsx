@@ -27,6 +27,7 @@ import {
   getFrameworkLabel,
   getPlatformLabel,
   getStageDurationDays,
+  getTaskTypeMeta,
   type StageStatus,
   type Task,
   type TaskInput,
@@ -75,6 +76,7 @@ export function TaskDetailDrawer({
     return {
       project_id: task.project_id,
       be_dev_id: task.be_dev_id ?? null,
+      task_type: task.task_type ?? "feature",
       title: task.title,
       description: task.description,
       figma_url: task.figma_url,
@@ -233,6 +235,13 @@ export function TaskDetailDrawer({
                   )}
                 </span>
               )}
+              <span
+                className={`inline-flex rounded-full px-2.5 py-1 text-[11px] font-semibold ${
+                  getTaskTypeMeta(task.task_type).colorClass
+                }`}
+              >
+                {getTaskTypeMeta(task.task_type).label}
+              </span>
               <StagePill stage={task.current_stage} />
             </div>
 

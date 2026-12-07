@@ -85,6 +85,39 @@ export const PROJECT_COLORS = [
 
 export type PlatformType = "web" | "app" | "both";
 export type FrameworkType = "angular" | "angular_ionic";
+export type TaskType = "feature" | "bugfix" | "ui_fix";
+
+export const TASK_TYPE_OPTIONS: {
+  value: TaskType;
+  label: string;
+  branchPrefix: string;
+  colorClass: string;
+}[] = [
+  {
+    value: "feature",
+    label: "Add Fitur",
+    branchPrefix: "feat/",
+    colorClass: "bg-sky-400/15 border border-sky-400/35 text-sky-300",
+  },
+  {
+    value: "bugfix",
+    label: "Fix Bug",
+    branchPrefix: "fix/",
+    colorClass: "bg-rose-400/15 border border-rose-400/35 text-rose-300",
+  },
+  {
+    value: "ui_fix",
+    label: "Perbaikan UI",
+    branchPrefix: "fix/",
+    colorClass: "bg-amber-400/15 border border-amber-400/35 text-amber-300",
+  },
+];
+
+export function getTaskTypeMeta(type?: TaskType | null) {
+  return (
+    TASK_TYPE_OPTIONS.find((t) => t.value === type) ?? TASK_TYPE_OPTIONS[0]
+  );
+}
 
 export const PLATFORM_OPTIONS: { value: PlatformType; label: string }[] = [
   { value: "web", label: "Web" },
@@ -171,6 +204,7 @@ export interface Task {
   id: string;
   project_id: string;
   be_dev_id?: string | null;
+  task_type?: TaskType;
   title: string;
   description: string | null;
   figma_url: string | null;
@@ -217,6 +251,7 @@ export interface StageInput {
 export interface TaskInput {
   project_id: string;
   be_dev_id?: string | null;
+  task_type: TaskType;
   title: string;
   description?: string | null;
   figma_url?: string | null;
@@ -364,6 +399,7 @@ function buildTaskInputFromTask(
   return {
     project_id: task.project_id,
     be_dev_id: task.be_dev_id ?? null,
+    task_type: task.task_type ?? "feature",
     title: task.title,
     description: task.description,
     figma_url: task.figma_url,
@@ -394,8 +430,10 @@ export function getTaskQuickActions(task: Task): QuickStageAction[] {
   const integration = getStage("integration");
   const sandbox = getStage("sandbox_deploy");
   const prMerge = getStage("pr_merge");
+  const isFixTask = task.task_type === "bugfix" || task.task_type === "ui_fix";
+  const workLabel = isFixTask ? "Fix" : "Slicing";
 
-  // 1. Sedang di Briefing (atau semua masih pending) -> langsung "Mulai Slicing"
+  // 1. Sedang di Briefing (atau semua masih pending) -> langsung "Mulai Slicing / Fix"
   if (
     briefing?.status === "in_progress" ||
     (!briefing || briefing.status === "pending")
@@ -403,9 +441,9 @@ export function getTaskQuickActions(task: Task): QuickStageAction[] {
     return [
       {
         id: "start-slicing",
-        label: "Mulai Slicing",
+        label: `Mulai ${workLabel}`,
         variant: "primary",
-        toastMessage: "Briefing selesai · Mulai tahap Slicing",
+        toastMessage: `Briefing selesai · Mulai tahap ${workLabel}`,
         apply: (t, today) =>
           buildTaskInputFromTask(t, {
             briefing: {
@@ -423,14 +461,14 @@ export function getTaskQuickActions(task: Task): QuickStageAction[] {
     ];
   }
 
-  // 2. Briefing selesai, Slicing belum mulai -> "Mulai Slicing"
+  // 2. Briefing selesai, Slicing/Fix belum mulai -> "Mulai Slicing / Fix"
   if (!slicing || slicing.status === "pending") {
     return [
       {
         id: "start-slicing",
-        label: "Mulai Slicing",
+        label: `Mulai ${workLabel}`,
         variant: "primary",
-        toastMessage: "Mulai tahap Slicing",
+        toastMessage: `Mulai tahap ${workLabel}`,
         apply: (t, today) =>
           buildTaskInputFromTask(t, {
             slicing: { status: "in_progress", start_date: today, end_date: null },
@@ -439,14 +477,14 @@ export function getTaskQuickActions(task: Task): QuickStageAction[] {
     ];
   }
 
-  // 3. Sedang Slicing -> "Selesai Slicing"
+  // 3. Sedang Slicing / Fix -> "Selesai Slicing / Fix"
   if (slicing.status === "in_progress") {
     return [
       {
         id: "finish-slicing",
-        label: "Selesai Slicing",
+        label: `Selesai ${workLabel}`,
         variant: "emerald",
-        toastMessage: "Slicing selesai! Lanjut cek API BE atau Integrasi",
+        toastMessage: `${workLabel} selesai! Lanjut cek API BE, Integrasi, atau langsung Sandbox`,
         apply: (t, today) =>
           buildTaskInputFromTask(t, {
             slicing: {
@@ -459,7 +497,7 @@ export function getTaskQuickActions(task: Task): QuickStageAction[] {
     ];
   }
 
-  // 4. Slicing selesai, Tunggu BE & Integrasi masih pending -> pilih Tunggu BE atau langsung Mulai Integrasi
+  // 4. Slicing/Fix selesai, Tunggu BE & Integrasi masih pending -> pilih Tunggu BE, Mulai Integrasi, atau Langsung Sandbox (tanpa integrasi)
   if (
     (!waitingBe || waitingBe.status === "pending") &&
     (!integration || integration.status === "pending")
@@ -493,6 +531,29 @@ export function getTaskQuickActions(task: Task): QuickStageAction[] {
               end_date: null,
             },
           }),
+      },
+      {
+        id: "skip-to-sandbox",
+        label: "Langsung Sandbox",
+        variant: "emerald",
+        toastMessage: "Tanpa integrasi BE · Langsung deploy ke Sandbox",
+        apply: (t, today) =>
+          buildTaskInputFromTask(
+            t,
+            {
+              waiting_be: { status: "skipped", start_date: null, end_date: null },
+              integration: { status: "skipped", start_date: null, end_date: null },
+              sandbox_deploy: {
+                status: "in_progress",
+                start_date: today,
+                end_date: null,
+              },
+            },
+            {
+              is_deployed_sandbox: true,
+              sandbox_deployed_at: t.sandbox_deployed_at || today,
+            }
+          ),
       },
     ];
   }

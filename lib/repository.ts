@@ -178,6 +178,7 @@ export async function createTask(input: TaskInput): Promise<Task> {
   const taskPayload = {
     project_id: input.project_id,
     be_dev_id: input.be_dev_id || null,
+    task_type: input.task_type || "feature",
     title: input.title.trim(),
     description: input.description?.trim() || null,
     figma_url: input.figma_url?.trim() || null,
@@ -251,6 +252,7 @@ export async function updateTask(id: string, input: TaskInput): Promise<Task> {
   const taskPayload = {
     project_id: input.project_id,
     be_dev_id: input.be_dev_id || null,
+    task_type: input.task_type || "feature",
     title: input.title.trim(),
     description: input.description?.trim() || null,
     figma_url: input.figma_url?.trim() || null,

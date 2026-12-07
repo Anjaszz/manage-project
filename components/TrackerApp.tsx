@@ -40,12 +40,14 @@ import {
   updateTask,
 } from "@/lib/repository";
 import {
+  TASK_TYPE_OPTIONS,
   WORKFLOW_STAGES,
   buildPrReviewMessage,
   formatCompactDate,
   getFrameworkLabel,
   getPlatformLabel,
   getTaskQuickActions,
+  getTaskTypeMeta,
   type BackendDev,
   type Project,
   type ProjectInput,
@@ -53,6 +55,7 @@ import {
   type Task,
   type TaskCurrentStage,
   type TaskInput,
+  type TaskType,
 } from "@/lib/types";
 import { MasterRepoView } from "./MasterRepoView";
 import { ProjectModal } from "./ProjectModal";
@@ -61,7 +64,7 @@ import { TaskDetailDrawer } from "./TaskDetailDrawer";
 import { TaskModal } from "./TaskModal";
 
 type ActiveTab = "tasks" | "repos";
-type ReleaseFilter = "all" | "not_sandbox" | "sandbox" | "merged";
+type ReleaseFilter = "all" | "on_progress" | "not_sandbox" | "sandbox" | "merged";
 type ViewMode = "grid" | "list";
 
 export function TrackerApp() {
@@ -80,7 +83,8 @@ export function TrackerApp() {
   const [search, setSearch] = useState("");
   const [projectFilter, setProjectFilter] = useState("all");
   const [stageFilter, setStageFilter] = useState<"all" | TaskCurrentStage>("all");
-  const [releaseFilter, setReleaseFilter] = useState<ReleaseFilter>("all");
+  const [typeFilter, setTypeFilter] = useState<"all" | TaskType>("all");
+  const [releaseFilter, setReleaseFilter] = useState<ReleaseFilter>("on_progress");
 
   // Modals & Drawer
   const [selectedTaskId, setSelectedTaskId] = useState<string | null>(null);
@@ -151,14 +155,13 @@ export function TrackerApp() {
   // Stats
   const stats = useMemo(() => {
     const total = tasks.length;
-    const active = tasks.filter(
-      (t) =>
-        t.current_stage === "briefing" ||
-        t.current_stage === "slicing" ||
-        t.current_stage === "integration"
+    const active = tasks.filter((t) => !t.is_merged_main).length;
+    const waitingBe = tasks.filter(
+      (t) => t.current_stage === "waiting_be" && !t.is_merged_main
     ).length;
-    const waitingBe = tasks.filter((t) => t.current_stage === "waiting_be").length;
-    const sandbox = tasks.filter((t) => t.is_deployed_sandbox).length;
+    const sandbox = tasks.filter(
+      (t) => t.is_deployed_sandbox && !t.is_merged_main
+    ).length;
     const merged = tasks.filter((t) => t.is_merged_main).length;
     return { total, active, waitingBe, sandbox, merged };
   }, [tasks]);
@@ -172,10 +175,22 @@ export function TrackerApp() {
       if (stageFilter !== "all" && task.current_stage !== stageFilter) {
         return false;
       }
-      if (releaseFilter === "not_sandbox" && task.is_deployed_sandbox) {
+      if (typeFilter !== "all" && (task.task_type ?? "feature") !== typeFilter) {
         return false;
       }
-      if (releaseFilter === "sandbox" && !task.is_deployed_sandbox) {
+      if (releaseFilter === "on_progress" && task.is_merged_main) {
+        return false;
+      }
+      if (
+        releaseFilter === "not_sandbox" &&
+        (task.is_deployed_sandbox || task.is_merged_main)
+      ) {
+        return false;
+      }
+      if (
+        releaseFilter === "sandbox" &&
+        (!task.is_deployed_sandbox || task.is_merged_main)
+      ) {
         return false;
       }
       if (releaseFilter === "merged" && !task.is_merged_main) {
@@ -189,12 +204,13 @@ export function TrackerApp() {
           (task.description ?? "").toLowerCase().includes(q) ||
           (task.project?.project_name ?? "").toLowerCase().includes(q) ||
           (task.project?.repo_name ?? "").toLowerCase().includes(q) ||
-          (task.be_dev?.name ?? "").toLowerCase().includes(q);
+          (task.be_dev?.name ?? "").toLowerCase().includes(q) ||
+          getTaskTypeMeta(task.task_type).label.toLowerCase().includes(q);
         if (!match) return false;
       }
       return true;
     });
-  }, [tasks, projectFilter, stageFilter, releaseFilter, search]);
+  }, [tasks, projectFilter, stageFilter, typeFilter, releaseFilter, search]);
 
   const selectedTask = useMemo(
     () => tasks.find((t) => t.id === selectedTaskId) ?? null,
@@ -547,23 +563,15 @@ export function TrackerApp() {
               {/* Stats Overview Cards */}
               <section className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-5 gap-3">
                 <StatCard
-                  label="Total Task"
-                  value={stats.total}
-                  icon={<LayoutGrid className="h-4 w-4 text-sky-400" />}
-                  active={stageFilter === "all" && releaseFilter === "all"}
-                  onClick={() => {
-                    setStageFilter("all");
-                    setReleaseFilter("all");
-                  }}
-                />
-                <StatCard
                   label="On Progress"
                   value={stats.active}
                   icon={<Clock className="h-4 w-4 text-indigo-400" />}
-                  active={stageFilter === "slicing"}
+                  active={releaseFilter === "on_progress"}
                   onClick={() => {
-                    setReleaseFilter("all");
-                    setStageFilter(stageFilter === "slicing" ? "all" : "slicing");
+                    setStageFilter("all");
+                    setReleaseFilter(
+                      releaseFilter === "on_progress" ? "all" : "on_progress"
+                    );
                   }}
                 />
                 <StatCard
@@ -600,6 +608,16 @@ export function TrackerApp() {
                     setReleaseFilter(
                       releaseFilter === "merged" ? "all" : "merged"
                     );
+                  }}
+                />
+                <StatCard
+                  label="Total Task"
+                  value={stats.total}
+                  icon={<LayoutGrid className="h-4 w-4 text-sky-400" />}
+                  active={stageFilter === "all" && releaseFilter === "all"}
+                  onClick={() => {
+                    setStageFilter("all");
+                    setReleaseFilter("all");
                   }}
                 />
               </section>
@@ -648,16 +666,18 @@ export function TrackerApp() {
                   </select>
 
                   <select
-                    value={releaseFilter}
+                    value={typeFilter}
                     onChange={(e) =>
-                      setReleaseFilter(e.target.value as ReleaseFilter)
+                      setTypeFilter(e.target.value as "all" | TaskType)
                     }
                     className="glass-input rounded-2xl px-3 py-2 text-xs font-medium"
                   >
-                    <option value="all">Status Rilis: Semua</option>
-                    <option value="not_sandbox">Belum Naik Sandbox</option>
-                    <option value="sandbox">Sudah Naik Sandbox</option>
-                    <option value="merged">Sudah Merge Main</option>
+                    <option value="all">Semua Jenis</option>
+                    {TASK_TYPE_OPTIONS.map((opt) => (
+                      <option key={opt.value} value={opt.value}>
+                        {opt.label}
+                      </option>
+                    ))}
                   </select>
 
                   <div className="glass-pill flex rounded-2xl p-1">
@@ -782,6 +802,13 @@ export function TrackerApp() {
                                   )}
                                 </span>
                               )}
+                              <span
+                                className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+                                  getTaskTypeMeta(task.task_type).colorClass
+                                }`}
+                              >
+                                {getTaskTypeMeta(task.task_type).label}
+                              </span>
                             </div>
                             <StagePill stage={task.current_stage} />
                           </div>
